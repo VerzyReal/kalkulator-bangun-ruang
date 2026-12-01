@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Terapkan tema sebelum halaman dirender agar tidak terjadi kedip warna (FOUC) -->
+    <script>
+        (function () {
+            try {
+                var temaTersimpan = localStorage.getItem('hitungRuangTheme');
+                var preferGelap = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var temaAwal = temaTersimpan || (preferGelap ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme', temaAwal);
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HitungRuang — Rumus &amp; Kalkulator Bangun Ruang 3D</title>
+
+    <!-- Font Google: DM Sans & Space Grotesk sesuai acuan desain -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <!-- KaTeX untuk tampilan rumus matematika yang rapi -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.19.1/katex.min.css">
+
+    <!-- Stylesheet utama HitungRuang -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-shape="kubus">
+    <!-- Kanvas konfeti ringan untuk efek saat jawaban kuis benar -->
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+    <main class="calculator">
+        <!-- Topbar: Brand, kategori, dan tombol mode gelap -->
+        <header class="topbar">
+            <a class="brand" href="#kalkulator" id="brand-link" aria-label="HitungRuang Beranda">
+                ▱ <span>hitung<span class="accent">ruang</span></span>
+            </a>
+            <div class="header-tools">
+                <span class="category">GEOMETRI RUANG <i>/</i> 02</span>
+                <label class="theme-control">
+                    <input class="theme-input" id="theme-toggle" type="checkbox" role="switch" aria-label="Aktifkan mode gelap">
+                    <span class="theme-switch" aria-hidden="true"><span></span></span>
+                    <span>Mode gelap</span>
+                </label>
+            </div>
+        </header>
+
+        <!-- Bagian pengantar halaman & navigasi mode utama -->
+        <section class="intro" aria-labelledby="title">
+            <div class="intro-top">
+                <div>
+                    <p class="eyebrow">KALKULATOR &amp; VISUALISASI 3D</p>
+                    <h1 id="title">Bangun ruang<span>.</span></h1>
+                    <p>Putar bentuk 3D-nya, geser ukurannya, lihat jaring-jaringnya, lalu uji pemahamanmu di mode kuis.</p>
+                </div>
+
+                <!-- Navigasi antar mode: Kalkulator, Kuis, dan Cheat Sheet -->
+                <nav class="mode-nav" aria-label="Navigasi mode belajar" role="tablist">
+                    <button type="button" class="mode-btn is-active" role="tab" id="tab-kalkulator" aria-selected="true" aria-controls="view-kalkulator" data-mode="kalkulator">
+                        <span class="mode-num">01</span> Kalkulator
+                    </button>
+                    <button type="button" class="mode-btn" role="tab" id="tab-kuis" aria-selected="false" aria-controls="view-kuis" data-mode="kuis">
+                        <span class="mode-num">02</span> Mode Kuis
+                    </button>
+                    <button type="button" class="mode-btn" role="tab" id="tab-cheatsheet" aria-selected="false" aria-controls="view-cheatsheet" data-mode="cheatsheet">
+                        <span class="mode-num">03</span> Cheat Sheet
+                    </button>
+                </nav>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             MODE 01: KALKULATOR & VIEWER 3D BANGUN RUANG
+             ============================================================ -->
+        <section id="view-kalkulator" class="mode-panel" role="tabpanel" aria-labelledby="tab-kalkulator">
+            <!-- Navigasi pilih 7 bangun ruang -->
+            <nav class="shape-nav" id="shape-nav" aria-label="Pilih bangun ruang"></nav>
+
+            <!-- Workspace utama: Kolom kiri input, kolom kanan 3D & hasil -->
+            <section class="workspace" aria-label="Kalkulator dan visualisasi bangun ruang">
+                <!-- Panel 01: Input dimensi & pengaturan satuan/pi -->
+                <form class="dimensions" id="shape-form" novalidate>
+                    <div class="section-title">
+                        <span>01</span>
+                        <h2 id="input-heading">Masukkan ukuran</h2>
+                    </div>
+
+                    <!-- Pengaturan Satuan & Nilai Pi -->
+                    <div class="settings-row">
+                        <div class="setting-group">
+                            <span class="setting-label" id="unit-label">Satuan</span>
+                            <div class="segmented" role="group" aria-labelledby="unit-label">
+                                <button type="button" class="seg-btn is-active" data-unit="cm" aria-pressed="true">cm</button>
+                                <button type="button" class="seg-btn" data-unit="m" aria-pressed="false">m</button>
+                            </div>
+                        </div>
+
+                        <div class="setting-group" id="pi-setting-group">
+                            <span class="setting-label" id="pi-label">Nilai π</span>
+                            <div class="segmented" role="group" aria-labelledby="pi-label">
+                                <button type="button" class="seg-btn is-active" data-pi="3.14" aria-pressed="true">3,14</button>
+                                <button type="button" class="seg-btn" data-pi="22/7" aria-pressed="false">22/7</button>
+                                <button type="button" class="seg-btn" data-pi="Math.PI" aria-pressed="false">π asli</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input angka + slider dinamis sesuai bangun ruang aktif -->
+                    <div id="dimension-fields" class="dimension-fields"></div>
+
+                    <!-- Pesan validasi ramah (menggantikan alert bawaan browser) -->
+                    <div id="validation-message" class="validation-message" role="alert" aria-live="assertive" hidden></div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-primary">
+                            Hitung ukuran <span aria-hidden="true">↗</span>
+                        </button>
+                        <button type="button" id="reset-values-btn" class="btn-ghost">
+                            Reset ukuran bawaan
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Panel 02: Viewer 3D interaktif & kartu hasil -->
+                <section class="results" aria-labelledby="results-title" aria-live="polite">
+                    <div class="section-title results-title">
+                        <span>02</span>
+                        <h2 id="results-title">Visualisasi 3D &amp; hasil</h2>
+                        <span class="status" id="active-shape-badge"><i></i> KUBUS</span>
+                    </div>
+
+                    <!-- Area Viewer 3D Three.js -->
+                    <div class="viewer-shell">
+                        <div id="three-canvas-wrap" class="three-canvas-wrap" tabindex="0" role="img" aria-label="Visualisasi 3D interaktif bangun ruang. Geser untuk memutar dan gulir untuk memperbesar.">
+                            <div class="viewer-hud" id="viewer-hud" aria-hidden="true"></div>
+                            <span class="viewer-hint" aria-hidden="true">Geser untuk putar · Gulir untuk zoom</span>
+                        </div>
+
+                        <!-- Kontrol kamera & jaring-jaring -->
+                        <div class="viewer-controls">
+                            <div class="viewer-btn-row">
+                                <button type="button" id="reset-camera-btn" class="tool-btn">Reset sudut pandang</button>
+                                <button type="button" id="toggle-spin-btn" class="tool-btn" aria-pressed="false">Putar otomatis: Mati</button>
+                                <button type="button" id="zoom-in-btn" class="tool-btn tool-btn-icon" aria-label="Perbesar tampilan 3D">+</button>
+                                <button type="button" id="zoom-out-btn" class="tool-btn tool-btn-icon" aria-label="Perkecil tampilan 3D">−</button>
+                            </div>
+
+                            <!-- Kontrol Jaring-jaring (Kubus, Balok, Tabung, Kerucut) -->
+                            <div id="net-controls" class="net-controls">
+                                <button type="button" id="toggle-net-btn" class="tool-btn tool-btn-accent">
+                                    Buka jaring-jaring
+                                </button>
+                                <label class="net-slider-wrap" for="net-slider">
+                                    <span>Lipatan</span>
+                                    <input type="range" id="net-slider" min="0" max="100" value="0" step="1" aria-label="Persentase bukaan jaring-jaring">
+                                    <output id="net-percent">0%</output>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grid hasil Volume, Luas Permukaan, Luas Selimut -->
+                    <div class="result-grid" id="result-grid"></div>
+                </section>
+            </section>
+
+            <!-- Seksi 03 & 04: Rumus + Langkah Perhitungan & Fakta Seru -->
+            <section class="detail-grid" aria-label="Penjelasan rumus dan fakta seru">
+                <article class="editorial-card formula-card">
+                    <div class="section-title">
+                        <span>03</span>
+                        <h2>Rumus &amp; langkah perhitungan</h2>
+                    </div>
+                    <div class="formula-block">
+                        <h3 class="sub-label">Rumus umum</h3>
+                        <div id="formula-list" class="formula-list"></div>
+                    </div>
+                    <div class="steps-block">
+                        <h3 class="sub-label">Langkah dengan angkaku</h3>
+                        <ol id="steps-list" class="steps-list"></ol>
+                    </div>
+                </article>
+
+                <aside class="editorial-card funfact-card" aria-labelledby="funfact-heading">
+                    <div class="section-title">
+                        <span>04</span>
+                        <h2 id="funfact-heading">Fakta seru di sekitar kita</h2>
+                    </div>
+                    <div class="funfact-tag" id="funfact-object">Benda sehari-hari</div>
+                    <h3 class="funfact-title" id="funfact-title"></h3>
+                    <p class="funfact-text" id="funfact-text"></p>
+                    <div class="funfact-tip">
+                        <span class="sub-label">Tips cepat hafal</span>
+                        <p id="funfact-tip"></p>
+                    </div>
+                </aside>
+            </section>
+        </section>
+
+        <!-- ============================================================
+             MODE 02: MODE KUIS SOAL CERITA
+             ============================================================ -->
+        <section id="view-kuis" class="mode-panel" role="tabpanel" aria-labelledby="tab-kuis" hidden>
+            <div class="quiz-shell">
+                <div class="quiz-header">
+                    <div class="section-title">
+                        <span>01</span>
+                        <h2>Latihan soal cerita</h2>
+                    </div>
+
+                    <!-- Papan skor & streak -->
+                    <div class="score-strip" aria-live="polite">
+                        <div class="score-pill">
+                            <span>Skor</span>
+                            <strong id="quiz-score">0</strong>
+                        </div>
+                        <div class="score-pill">
+                            <span>Streak</span>
+                            <strong id="quiz-streak">0</strong>
+                        </div>
+                        <div class="score-pill">
+                            <span>Terbaik</span>
+                            <strong id="quiz-best-streak">0</strong>
+                        </div>
+                        <div class="score-pill">
+                            <span>Dijawab</span>
+                            <strong id="quiz-answered">0</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter topik kuis -->
+                <div class="quiz-toolbar">
+                    <label for="quiz-filter" class="quiz-filter-label">Topik bangun ruang:</label>
+                    <select id="quiz-filter" class="quiz-select">
+                        <option value="all">Semua bangun ruang (acak)</option>
+                        <option value="kubus">Kubus</option>
+                        <option value="balok">Balok</option>
+                        <option value="prisma">Prisma Segitiga</option>
+                        <option value="limas">Limas Segiempat</option>
+                        <option value="tabung">Tabung</option>
+                        <option value="kerucut">Kerucut</option>
+                        <option value="bola">Bola</option>
+                    </select>
+                </div>
+
+                <!-- Kartu soal aktif -->
+                <article id="quiz-card" class="quiz-card">
+                    <div class="quiz-meta">
+                        <span id="quiz-shape-tag" class="quiz-tag">KUBUS</span>
+                        <span id="quiz-type-tag" class="quiz-type">VOLUME</span>
+                        <span id="quiz-pi-hint" class="quiz-pi-hint" hidden></span>
+                    </div>
+
+                    <p id="quiz-question" class="quiz-question"></p>
+
+                    <form id="quiz-form" class="quiz-form" novalidate>
+                        <label for="quiz-answer" class="visually-hidden">Jawaban angka</label>
+                        <div class="input-wrap quiz-input-wrap">
+                            <input id="quiz-answer" name="quiz-answer" type="number" step="any" inputmode="decimal" placeholder="Ketik jawabanmu..." autocomplete="off">
+                            <span id="quiz-unit">cm³</span>
+                        </div>
+                        <button type="submit" id="quiz-submit-btn" class="btn-primary quiz-submit">
+                            Cek jawaban <span aria-hidden="true">↗</span>
+                        </button>
+                        <button type="button" id="quiz-next-btn" class="btn-ghost quiz-next">
+                            Soal berikutnya ↻
+                        </button>
+                    </form>
+
+                    <!-- Pesan validasi input kuis -->
+                    <div id="quiz-error" class="validation-message" role="alert" aria-live="assertive" hidden></div>
+
+                    <!-- Feedback benar/salah + pembahasan -->
+                    <div id="quiz-feedback" class="quiz-feedback" aria-live="polite" hidden>
+                        <div class="feedback-head">
+                            <strong id="quiz-feedback-title"></strong>
+                            <span id="quiz-feedback-badge"></span>
+                        </div>
+                        <p id="quiz-feedback-summary"></p>
+                        <div id="quiz-solution" class="quiz-solution"></div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             MODE 03: HALAMAN CHEAT SHEET RINGKASAN RUMUS
+             ============================================================ -->
+        <section id="view-cheatsheet" class="mode-panel" role="tabpanel" aria-labelledby="tab-cheatsheet" hidden>
+            <div class="cheatsheet-shell">
+                <div class="cheatsheet-head">
+                    <div class="section-title">
+                        <span>01</span>
+                        <h2>Cheat Sheet semua rumus bangun ruang</h2>
+                    </div>
+                    <p class="cheatsheet-note">
+                        Ringkasan cepat untuk belajar ulangan. Klik tombol <strong>Hitung</strong> di kanan baris mana saja untuk langsung mencoba bentuk 3D-nya.
+                    </p>
+                </div>
+
+                <div class="cheat-table-wrap">
+                    <table class="cheat-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Bangun Ruang</th>
+                                <th scope="col">Volume (V)</th>
+                                <th scope="col">Luas Permukaan (Lp)</th>
+                                <th scope="col">Luas Selimut (Ls)</th>
+                                <th scope="col">Keterangan</th>
+                                <th scope="col">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cheatsheet-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <span>HITUNGRUANG — GEOMETRI RUANG SMP/SMA</span>
+            <span id="footer-summary">V = s³ <i>·</i> Lp = 6s²</span>
+        </footer>
+    </main>
+
+    <!-- Library eksternal versi dipin dari cdnjs.cloudflare.com -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.19.1/katex.min.js" defer></script>
+    <script src="script.js" defer></script>
+</body>
+</html>
